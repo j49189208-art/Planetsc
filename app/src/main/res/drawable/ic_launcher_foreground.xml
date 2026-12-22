@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标前景：直接使用作者的原始位图，不做任何重绘。
+
+  唯一的几何处理是四周等量留白：
+  自适应图标只有中心 66/108 的区域在任何遮罩下都可见（圆形、squircle、方圆等），
+  原图的设计几乎铺满画布，若原样铺入，四角会被启动器裁掉。
+  因此这里把图缩到约 82/108 并居中，使设计完整落在安全区内，
+  线条比例、粗细、曲率全部保持原样。
+
+  留白是黑色，与图标背景同为 #FF000000，视觉上融为一体。
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:left="13dp"
+        android:top="13dp"
+        android:right="13dp"
+        android:bottom="13dp">
+        <bitmap
+            android:src="@drawable/ic_launcher_source"
+            android:gravity="fill" />
+    </item>
+</layer-list>

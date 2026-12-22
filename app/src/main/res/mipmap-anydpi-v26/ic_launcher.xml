@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标。
+  前景与背景都指向作者的原图与纯黑底色，不含任何自绘矢量。
+  minSdk = 30，所有目标设备都支持自适应图标，因此无需再提供各密度的 PNG 版本。
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>

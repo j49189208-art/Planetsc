@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  图标背景：纯黑，与作者原图的底色一致。
+  注意这里用 shape 而不是位图，避免背景被单独压缩或裁切，
+  也让前景的黑边能无缝融入。
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FF000000" />
+</shape>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 窗口底色，Compose 第一帧之前显示，避免白屏闪烁 -->
+    <color name="window_background">#FF0A1020</color>
+    <color name="ic_launcher_background">#FF0A1230</color>
+</resources>

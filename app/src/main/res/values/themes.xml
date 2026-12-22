@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      用平台主题而不是 Material Components 主题：本项目 UI 全在 Compose 里，
+      XML 主题只负责窗口背景与系统栏，不必引入 com.google.android.material 依赖。
+      MD3 的配色与组件样式由 Compose 的 AuroraTheme 提供。
+    -->
+    <style name="Theme.App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!--
+      透明主题，给悬浮条发起录制授权用的无界面 Activity。
+      用户此时可能停留在别的应用，全屏界面会很突兀，
+      因此让系统授权框直接浮在原界面之上。
+    -->
+    <style name="Theme.Transparent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

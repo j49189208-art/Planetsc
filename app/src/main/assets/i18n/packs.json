@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "comment": "Planetsc 语言包名单；运行时由 Lang.init 从 APK assets/i18n 读取。",
+  "packs": [
+    {
+      "id": "zh-CN",
+      "name": "简体中文",
+      "locale": "zh-CN",
+      "asset": "zh-CN.json"
+    },
+    {
+      "id": "en",
+      "name": "English",
+      "locale": "en",
+      "asset": "en.json"
+    },
+    {
+      "id": "zh-TW",
+      "name": "繁體中文",
+      "locale": "zh-TW",
+      "asset": "zh-TW.json"
+    },
+    {
+      "id": "ja",
+      "name": "日本語",
+      "locale": "ja",
+      "asset": "ja.json"
+    },
+    {
+      "id": "ko",
+      "name": "한국어",
+      "locale": "ko",
+      "asset": "ko.json"
+    },
+    {
+      "id": "es",
+      "name": "Español",
+      "locale": "es",
+      "asset": "es.json"
+    }
+  ]
+}
