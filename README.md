@@ -3,17 +3,6 @@
 一款结合高版本 Android 录屏特性的手机录屏软件，由 DeepSeek 辅助开发。  
 An Android screen recorder leveraging modern Android screen-capture features, built with DeepSeek AI assistance.
 
-## 📸 截图 / Screenshots
-
-<!-- 上传图片到 screenshots 文件夹后，替换下面的文件名即可 -->
-<p>
-  <img src="./screenshots/main.png" width="240" alt="Main UI">
-  <img src="./screenshots/rotate.png" width="240" alt="Rotation layout">
-  <img src="./screenshots/audio.png" width="240" alt="Per-app audio">
-</p>
-
----
-
 ## 中文说明
 
 ### ✨ 特性
