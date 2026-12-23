@@ -79,6 +79,13 @@ object OverlayController {
                     )
                 }.onFailure { AppLog.e(TAG, "悬浮条停止录制失败", it) }
             },
+            onDismissed = {
+                // 拖拽关闭只是本次会话的临时收起：这里**不写任何偏好**，
+                // 所以下一次进 App（MainActivity 的 attach）或开始录制
+                // （RecordService 的 attach）悬浮条都会自动重新显示。
+                AppLog.d(TAG, "悬浮条已被用户拖入关闭区收起，下次进入应用会自动再显示")
+                controls = null
+            },
         )
         created.show()
         controls = created

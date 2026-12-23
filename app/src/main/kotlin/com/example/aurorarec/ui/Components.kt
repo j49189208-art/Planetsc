@@ -1,5 +1,6 @@
 package com.planetsc.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +24,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planetsc.app.i18n.Lang
 import java.util.Locale
 
-/** 统一的卡片容器，标题使用 labelLarge 字重加强，保持 MD3 的层级感。 */
+/**
+ * 统一的卡片容器。
+ *
+ * 底色用 `surfaceContainer`（深色是带蓝的深色、浅色是纯白）而不是在背景上
+ * 叠一层半透明 `surfaceVariant`——后者不论深浅色都会糊成一片中性灰，
+ * 就是"整个界面发灰"的根源。描边只用一点点，起收边作用，不做成灰边框。
+ */
 @Composable
 fun SectionCard(
     title: String,
@@ -39,11 +46,15 @@ fun SectionCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
         ),
         shape = RoundedCornerShape(20.dp),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -51,13 +62,12 @@ fun SectionCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 trailing?.invoke()
             }
-            Spacer(Modifier.size(10.dp))
+            Spacer(Modifier.size(12.dp))
             content()
         }
     }
@@ -124,12 +134,15 @@ fun OptionWrapRow(
     perRow: Int = 4,
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            text = Lang.s(label),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.size(6.dp))
+        // 空标签表示"这组选项的名字已经在卡片标题里了"，不再多画一行。
+        if (label.isNotEmpty()) {
+            Text(
+                text = Lang.s(label),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.size(6.dp))
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             options.chunked(perRow).forEachIndexed { rowIndex, rowOptions ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -160,14 +173,20 @@ fun OptionWrapRow(
     }
 }
 
-/** 能力状态小标签，例如「root 已就绪」。 */
+/**
+ * 能力状态小标签，例如「root 已就绪」。
+ *
+ * 文字强制单行 + 省略号：标签被挤压时宁可截断，也不要像之前那样
+ * 把「Shizuku not running」折成四行把整张卡片撑歪。
+ */
 @Composable
 fun StatusPill(
     icon: AuroraIconKind,
     text: String,
     active: Boolean,
     modifier: Modifier = Modifier,
-) {    val container = if (active) {
+) {
+    val container = if (active) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
         MaterialTheme.colorScheme.surfaceVariant
@@ -186,7 +205,13 @@ fun StatusPill(
     ) {
         AuroraIcon(icon, Modifier.size(14.dp), content)
         Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelSmall, color = content)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

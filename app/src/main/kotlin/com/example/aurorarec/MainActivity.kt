@@ -45,8 +45,12 @@ import com.planetsc.app.service.RecordService
 import com.planetsc.app.ui.AppPickerDialog
 import com.planetsc.app.ui.Caps
 import com.planetsc.app.ui.MainScreen
+import com.planetsc.app.ui.PendingUndo
+import com.planetsc.app.ui.UNDO_WINDOW_MS
+import com.planetsc.app.ui.prettyVideoName
 import com.planetsc.app.ui.theme.AuroraTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
@@ -225,6 +229,56 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // ---- 可撤销删除 ----
+        //
+        // 点删除时先只把录像挂起：界面立刻看不到它，但 MediaStore 里的条目还在，
+        // 倒计时内点「撤销」就是把挂起状态清掉（什么都没删）。
+        // 倒计时结束才真正删，并刷新列表。
+        //
+        // 若在挂起期间又删了别的录像，就先把上一批立刻落盘再挂起新的：
+        // 只允许存在一份可撤销状态，横幅也只有一条。
+        var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
+        var undoToken by remember { mutableIntStateOf(0) }
+
+        fun commitPendingUndo(pending: PendingUndo) {
+            pendingUndo = null
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    pending.videos.forEach { deleteVideo(it) }
+                }
+                refreshKey++
+            }
+        }
+
+        fun requestDelete(list: List<SavedVideo>) {
+            if (list.isEmpty()) return
+            // 撤销横幅要占掉横幅那一个位置，所以把「已保存到相册」这类旧提示消费掉；
+            // 否则撤销横幅走完（5s 后）那条旧提示会重新冒出来。
+            RecordController.consumeMessage()
+            // 先落盘上一批（如有），避免两份待撤销并存。
+            pendingUndo?.let { commitPendingUndo(it) }
+            undoToken += 1
+            pendingUndo = PendingUndo(
+                message = if (list.size == 1) {
+                    Lang.f("已删除 %s", prettyVideoName(list[0].displayName))
+                } else {
+                    Lang.f("已删除 %d 个录像", list.size)
+                },
+                token = undoToken,
+                videos = list,
+            )
+        }
+
+        // 倒计时：pendingUndo 换一批就重启，撤销（置 null）就自然取消。
+        LaunchedEffect(pendingUndo?.token) {
+            val pending = pendingUndo ?: return@LaunchedEffect
+            delay(UNDO_WINDOW_MS.toLong())
+            commitPendingUndo(pending)
+        }
+
+        val pendingIds = pendingUndo?.videos?.map { it.uri }?.toSet() ?: emptySet()
+        val visibleVideos = videos.filterNot { it.uri in pendingIds }
+
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
@@ -234,7 +288,7 @@ class MainActivity : ComponentActivity() {
                     state = state,
                     config = config,
                     caps = caps,
-                    videos = videos,
+                    videos = visibleVideos,
                     onStart = ::startRecording,
                     onStop = {
                         startService(
@@ -273,21 +327,11 @@ class MainActivity : ComponentActivity() {
                         capsState.value =
                             caps.copy(shizuku = ShizukuBridge.status(this@MainActivity))
                     },
-                    onDeleteVideo = { video ->
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { deleteVideo(video) }
-                            post(
-                                if (ok) {
-                                    Lang.f("已删除 %s", video.displayName)
-                                } else {
-                                    Lang.s("删除失败")
-                                },
-                                error = !ok,
-                            )
-                            refreshKey++
-                        }
-                    },
-                    onShareVideo = { video -> shareFile(video.uri, "video/mp4") },
+                    // 删除走「可撤销」流程：这里只挂起，倒计时结束才真正落盘。
+                    onDeleteVideos = { list -> requestDelete(list) },
+                    onShareVideos = { list -> shareFiles(list) },
+                    pendingUndo = pendingUndo,
+                    onUndoDelete = { pendingUndo = null },
                     onOpenVideoUri = { uri -> openInGallery(uri) },
                     onDismissMessage = { RecordController.consumeMessage() },
                     overlayAllowed = overlayAllowed,
@@ -465,6 +509,34 @@ class MainActivity : ComponentActivity() {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, Lang.s("分享")))
+        } catch (t: Throwable) {
+            post(Lang.f("分享失败：%s", t.message), error = true)
+        }
+    }
+
+    /**
+     * 分享一条或多条录像。
+     *
+     * 单条复用 [shareFile]（ACTION_SEND）；多条必须用 ACTION_SEND_MULTIPLE 并带
+     * `EXTRA_STREAM` 的 Uri 列表，否则接收方只能拿到第一条。
+     * 同样加 FLAG_GRANT_READ_URI_PERMISSION，否则对方应用读不到我们的 media uri。
+     */
+    private fun shareFiles(list: List<SavedVideo>) {
+        if (list.isEmpty()) return
+        if (list.size == 1) {
+            shareFile(list[0].uri, "video/mp4")
+            return
+        }
+        try {
+            val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "video/*"
+                putParcelableArrayListExtra(
+                    Intent.EXTRA_STREAM,
+                    ArrayList<Uri>(list.map { it.uri }),
+                )
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(send, Lang.s("分享")))

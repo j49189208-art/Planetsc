@@ -4,11 +4,14 @@ import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -45,6 +48,14 @@ class OverlayControls(
     private val onStartRequest: () -> Unit,
     private val onPauseToggle: () -> Unit,
     private val onStop: () -> Unit,
+    /**
+     * 用户把悬浮条拖进底部关闭区、成功收起时调用。
+     *
+     * 这里**只通知、不落盘任何「关闭」偏好**：拖拽关闭是本次会话的临时操作，
+     * 下次进入 App（onResume 的 attach）或下次开始录制（RecordService 的 attach）
+     * 悬浮条仍然会自动出现。所以控制器收到后只需要记日志、清掉引用。
+     */
+    private val onDismissed: () -> Unit = {},
 ) {
 
     enum class Mode { IDLE, RECORDING, PAUSED }
@@ -67,6 +78,15 @@ class OverlayControls(
     /** 当前位置（窗口坐标），用于恢复上次拖到的位置。 */
     private var lastX = 24
     private var lastY = 160
+
+    // ---- 拖拽关闭 ----
+    /** 拖动时才挂出的「拖到这里关闭」圆区；不拖动时不占窗口。 */
+    private var dismissZone: DismissZoneView? = null
+    private var zoneCx = 0
+    private var zoneCy = 0
+    private var zoneRadius = 0
+    /** 悬浮条当前是否压在关闭区上（决定松手时收起还是放回原处）。 */
+    private var hoveringDismiss = false
 
     val isShowing: Boolean get() = root != null
 
@@ -97,8 +117,11 @@ class OverlayControls(
         val density = context.resources.displayMetrics.density
         barHeight = (44 * density).toInt()
         loadPosition()
-        val initialX = lastX
-        val initialY = lastY
+        // 首次显示（没存过位置）摆到右边缘、屏幕中线偏下：既贴边不挡内容，
+        // 又在拇指够得到的区域。x 传屏幕宽度，后面的 clampInto 会把它拉到右边缘。
+        val (screenW, screenH) = screenSize()
+        val initialX = if (lastX < 0) screenW else lastX
+        val initialY = if (lastY < 0) (screenH * 0.55f).toInt() else lastY
 
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -155,12 +178,7 @@ class OverlayControls(
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE
-            },
+            overlayWindowType(),
             // 不可获得焦点，否则会抢走输入法/游戏手柄的焦点。
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -222,6 +240,113 @@ class OverlayControls(
         return x.coerceIn(0, maxX) to y.coerceIn(0, maxY)
     }
 
+    /** 悬浮窗类型。API 26 起必须用 APPLICATION_OVERLAY，否则 addView 直接抛异常。 */
+    private fun overlayWindowType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+    // ------------------------------------------------------------ 拖拽关闭
+
+    /**
+     * 拖动开始时把「松手就关闭」的圆区挂到屏幕底部中间。
+     *
+     * 为什么是**第二个窗口**而不是在悬浮条里塞一个关闭按钮：关闭目标要固定在
+     * 屏幕底部不动，而悬浮条本身是被拖着走的；同一个窗口里做不到。
+     *
+     * 这个窗口必须是 FLAG_NOT_TOUCHABLE，否则它会吃掉手指事件，
+     * 拖动中的 move/up 就断在圆区上了。
+     *
+     * 只在 [Mode.IDLE] 挂出：录制中收起悬浮条，用户就失去了停止按钮，
+     * 而没有入口关闭它，只能等回到 App。待机态收起无此风险。
+     */
+    private fun showDismissZone() {
+        if (mode != Mode.IDLE) return
+        if (dismissZone != null) return
+        val d = context.resources.displayMetrics.density
+        val size = (DISMISS_ZONE_DP * d).toInt()
+        val (sw, sh) = screenSize()
+        // 圆心水平居中，圆的下缘离屏幕底部 DISMISS_ZONE_BOTTOM_DP，避开手势导航条。
+        val cx = sw / 2
+        val cy = sh - (DISMISS_ZONE_BOTTOM_DP * d).toInt() - size / 2
+        val view = DismissZoneView(context)
+        val lp = WindowManager.LayoutParams(
+            size,
+            size,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            android.graphics.PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = cx - size / 2
+            y = cy - size / 2
+        }
+        runCatching {
+            windowManager.addView(view, lp)
+            dismissZone = view
+            zoneCx = cx
+            zoneCy = cy
+            zoneRadius = size / 2
+            hoveringDismiss = false
+        }.onFailure { AppLog.e(TAG, "关闭区添加失败", it) }
+    }
+
+    /** 拖动结束（松手/取消）后把关闭区摘掉，不留常驻窗口。 */
+    private fun hideDismissZone() {
+        hoveringDismiss = false
+        val zone = dismissZone ?: return
+        dismissZone = null
+        runCatching { windowManager.removeView(zone) }
+    }
+
+    /**
+     * 按悬浮条当前位置判断有没有压在关闭区上。
+     *
+     * 用「关闭区圆心到悬浮条矩形的最近距离 ≤ 圆半径」判定，
+     * 也就是只要两个图形有接触就算命中，比要求圆心落进圆里宽松得多——
+     * 手指拖着一根长条时很难精确对准一个小圆。
+     */
+    private fun updateDismissHover(lp: WindowManager.LayoutParams) {
+        if (dismissZone == null) return
+        val view = root ?: return
+        val w = view.width.takeIf { it > 0 } ?: barHeight
+        val h = view.height.takeIf { it > 0 } ?: barHeight
+        val nearestX = zoneCx.coerceIn(lp.x, lp.x + w)
+        val nearestY = zoneCy.coerceIn(lp.y, lp.y + h)
+        val dx = (zoneCx - nearestX).toFloat()
+        val dy = (zoneCy - nearestY).toFloat()
+        val r = zoneRadius.toFloat()
+        setHovering(dx * dx + dy * dy <= r * r)
+    }
+
+    private fun setHovering(hit: Boolean) {
+        if (hoveringDismiss == hit) return
+        hoveringDismiss = hit
+        dismissZone?.active = hit
+        if (hit) {
+            // 命中给一次震动反馈：松手前就能确认「现在放开是会关掉的」。
+            runCatching {
+                root?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            }
+        }
+    }
+
+    /** 松手落在关闭区：收起悬浮条。不写任何持久化偏好，下次照常自动显示。 */
+    private fun dismissByUser() {
+        AppLog.d(
+            TAG,
+            "悬浮条被拖入关闭区收起；未写入关闭偏好，回到 App 或开始录制时会重新显示",
+        )
+        hideDismissZone()
+        onDismissed()
+        hide()
+    }
+
     /** 把当前悬浮条位置拉回屏幕内，并写回保存值。 */
     private fun reclamp() {
         val view = root ?: return
@@ -279,6 +404,8 @@ class OverlayControls(
                     val dy = event.rawY - downY
                     if (!dragging && (dx * dx + dy * dy) > TOUCH_SLOP_PX * TOUCH_SLOP_PX) {
                         dragging = true
+                        // 一旦确认是拖动（而不是点击），就把关闭区亮出来。
+                        showDismissZone()
                     }
                     if (dragging) {
                         lp.x = startX + dx.toInt()
@@ -287,6 +414,7 @@ class OverlayControls(
                         if (rootView != null) {
                             runCatching { windowManager.updateViewLayout(rootView, lp) }
                         }
+                        updateDismissHover(lp)
                     }
                     true
                 }
@@ -294,16 +422,27 @@ class OverlayControls(
                 MotionEvent.ACTION_UP -> {
                     if (!dragging && onClick != null) onClick()
                     if (dragging) {
+                        if (hoveringDismiss) {
+                            // 松手时压在关闭区上：直接收起，不再钳位置也不保存坐标。
+                            dismissByUser()
+                            dragging = false
+                            return@setOnTouchListener true
+                        }
+                        hideDismissZone()
                         // 松手后先钳回屏幕内（FLAG_LAYOUT_NO_LIMITS 允许拖到屏幕外，
                         // 拖出去就容易再也找不回来），再保存位置。
                         reclamp()
                         val cur = params
                         if (cur != null) savePosition(cur.x, cur.y)
+                        // 再贴到最近的左右边缘：悬浮球停在屏幕中间会一直挡住内容。
+                        snapToEdge()
                     }
+                    dragging = false
                     true
                 }
 
                 MotionEvent.ACTION_CANCEL -> {
+                    hideDismissZone()
                     if (dragging) {
                         reclamp()
                         val cur = params
@@ -333,12 +472,40 @@ class OverlayControls(
 
     private fun loadPosition() {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        lastX = prefs.getInt(KEY_X, 24)
-        lastY = prefs.getInt(KEY_Y, 160)
+        // 没存过位置时不再用固定的 (24,160)：那个位置正好压在首页卡片的文字上。
+        // -1 表示「还没摆过」，由 show() 按当前屏幕算一个贴右边缘的位置。
+        lastX = prefs.getInt(KEY_X, -1)
+        lastY = prefs.getInt(KEY_Y, -1)
+    }
+
+    /**
+     * 松手后贴到最近的左右边缘。
+     *
+     * 悬浮球停在屏幕中间会一直压住内容，贴边是这类常驻控件的通行做法：
+     * 横向只剩半个球宽占位，纵向位置完全由用户决定。
+     */
+    private fun snapToEdge() {
+        val view = root ?: return
+        val lp = params ?: return
+        val w = view.width.takeIf { it > 0 } ?: barHeight
+        val h = view.height.takeIf { it > 0 } ?: barHeight
+        val (sw, _) = screenSize()
+        val margin = (8 * context.resources.displayMetrics.density).toInt()
+        val maxX = (sw - w).coerceAtLeast(0)
+        val onLeftHalf = lp.x + w / 2 < sw / 2
+        val targetX = if (onLeftHalf) margin else maxX - margin
+        val (nx, ny) = clampInto(targetX.coerceIn(0, maxX), lp.y, w, h)
+        if (nx == lp.x && ny == lp.y) return
+        lp.x = nx
+        lp.y = ny
+        runCatching { windowManager.updateViewLayout(view, lp) }
+        savePosition(nx, ny)
     }
 
     fun hide() {
         val view = root ?: return
+        // 兜底：拖动中途被打断（权限被收回、服务被销毁）时关闭区可能还挂着。
+        hideDismissZone()
         runCatching { context.unregisterComponentCallbacks(configCallbacks) }
         runCatching { windowManager.removeView(view) }
         root = null
@@ -394,6 +561,50 @@ class OverlayControls(
 
         /** 判定「开始拖动」的位移阈值，单位像素。低于它视为点击。 */
         const val TOUCH_SLOP_PX = 12f
+
+        /** 拖拽关闭圆区的直径（dp）。 */
+        const val DISMISS_ZONE_DP = 62f
+
+        /** 关闭区下缘距屏幕底部的高度（dp），避开手势导航条。 */
+        const val DISMISS_ZONE_BOTTOM_DP = 132f
+    }
+}
+
+/**
+ * 「拖到这里关闭」圆区。
+ *
+ * 自己用 Canvas 画，而不是叠一层 drawable + 图：命中时要整体变色，
+ * 一个 View 里改两个颜色字段就够，不用换图。
+ */
+private class DismissZoneView(context: Context) : View(context) {
+
+    /** 悬浮条压在圆区上时置 true，圆区由半透明深色变成醒目的红色。 */
+    var active: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val cross = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val r = minOf(width, height) / 2f
+
+        fill.color = if (active) 0xFFFF3B5C.toInt() else 0x99191D24.toInt()
+        canvas.drawCircle(cx, cy, r, fill)
+
+        cross.color = if (active) Color.WHITE else 0xE6FFFFFF.toInt()
+        cross.strokeWidth = r * 0.15f
+        val arm = r * 0.34f
+        canvas.drawLine(cx - arm, cy - arm, cx + arm, cy + arm, cross)
+        canvas.drawLine(cx + arm, cy - arm, cx - arm, cy + arm, cross)
     }
 }
 

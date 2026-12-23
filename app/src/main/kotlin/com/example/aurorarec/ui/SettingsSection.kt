@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -492,18 +494,13 @@ private fun SilentCaptureRow(
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
+            // 只留一行代价说明：之前把「怎么做到」和「有什么限制」拼成两段长文，
+            // 还要按语言判断句点后补不补空格，读起来累。
             Text(
-                text = buildString {
-                    val lead = Lang.s("以 root 调用 screenrecord，跳过录屏授权弹窗。")
-                    val detail = if (!remoteSubmixHal) {
-                        Lang.s("开启后仅支持麦克风，无法内录。")
-                    } else {
-                        Lang.s("无法选择编码器与精确帧率。")
-                    }
-                    append(lead)
-                    // 拉丁文字/韩文句子以半角句点结尾时补一个空格，中日文句号后不补。
-                    if (lead.endsWith(".")) append(' ')
-                    append(detail)
+                text = if (!remoteSubmixHal) {
+                    Lang.s("开启后仅支持麦克风，无法内录。")
+                } else {
+                    Lang.s("无法选择编码器与精确帧率。")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -528,6 +525,8 @@ private data class SliderMark(
     val recommended: Boolean = false,
 )
 
+/** `Slider` 的 `track` 参数是实验 API，所以必须显式 opt-in。 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SliderRow(
     label: String,
@@ -583,6 +582,16 @@ private fun SliderRow(
             valueRange = range,
             steps = steps,
             enabled = enabled,
+            // Material3 1.4 的滑轨末端默认画一个"停止指示点"（drawStopIndicator）。
+            // 在深色界面上它就是轨道右端一个来路不明的小圆点，纯粹是噪音，
+            // 自己画一条不带指示点的轨道把它去掉。
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    enabled = enabled,
+                    drawStopIndicator = {},
+                )
+            },
         )
         if (marks.isNotEmpty()) SliderMarks(marks, range)
     }
