@@ -1,4 +1,4 @@
-package com.planetsc.app.ui
+package com.lbc.liblcat.planetsc.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size

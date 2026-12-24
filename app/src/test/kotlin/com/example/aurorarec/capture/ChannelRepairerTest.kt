@@ -1,4 +1,4 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

@@ -1,4 +1,4 @@
-package com.planetsc.app.service
+package com.lbc.liblcat.planetsc.app.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -16,24 +16,24 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import com.planetsc.app.MainActivity
-import com.planetsc.app.capture.AudioCaptureSource
-import com.planetsc.app.capture.AudioOnlyRecorder
-import com.planetsc.app.capture.CodecScreenRecorder
-import com.planetsc.app.capture.MediaMerger
-import com.planetsc.app.capture.RecorderSpec
-import com.planetsc.app.capture.RootAudioRecorder
-import com.planetsc.app.capture.RootAudioStartResult
-import com.planetsc.app.capture.RootVideoRecorder
-import com.planetsc.app.data.SettingsStore
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.media.VideoLibrary
-import com.planetsc.app.model.OrientationMode
-import com.planetsc.app.model.RecordingConfig
-import com.planetsc.app.model.VideoCodecChoice
-import com.planetsc.app.model.VideoPlanner
-import com.planetsc.app.root.RootShell
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.MainActivity
+import com.lbc.liblcat.planetsc.app.capture.AudioCaptureSource
+import com.lbc.liblcat.planetsc.app.capture.AudioOnlyRecorder
+import com.lbc.liblcat.planetsc.app.capture.CodecScreenRecorder
+import com.lbc.liblcat.planetsc.app.capture.MediaMerger
+import com.lbc.liblcat.planetsc.app.capture.RecorderSpec
+import com.lbc.liblcat.planetsc.app.capture.RootAudioRecorder
+import com.lbc.liblcat.planetsc.app.capture.RootAudioStartResult
+import com.lbc.liblcat.planetsc.app.capture.RootVideoRecorder
+import com.lbc.liblcat.planetsc.app.data.SettingsStore
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.media.VideoLibrary
+import com.lbc.liblcat.planetsc.app.model.OrientationMode
+import com.lbc.liblcat.planetsc.app.model.RecordingConfig
+import com.lbc.liblcat.planetsc.app.model.VideoCodecChoice
+import com.lbc.liblcat.planetsc.app.model.VideoPlanner
+import com.lbc.liblcat.planetsc.app.root.RootShell
+import com.lbc.liblcat.planetsc.app.util.AppLog
 import java.io.File
 
 /**
@@ -898,10 +898,10 @@ class RecordService : Service(), CodecScreenRecorder.Listener {
     }
 
     companion object {
-        const val ACTION_START = "com.planetsc.app.START"
-        const val ACTION_STOP = "com.planetsc.app.STOP"
-        const val ACTION_PAUSE = "com.planetsc.app.PAUSE"
-        const val ACTION_RESUME = "com.planetsc.app.RESUME"
+        const val ACTION_START = "com.lbc.liblcat.planetsc.app.START"
+        const val ACTION_STOP = "com.lbc.liblcat.planetsc.app.STOP"
+        const val ACTION_PAUSE = "com.lbc.liblcat.planetsc.app.PAUSE"
+        const val ACTION_RESUME = "com.lbc.liblcat.planetsc.app.RESUME"
 
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"

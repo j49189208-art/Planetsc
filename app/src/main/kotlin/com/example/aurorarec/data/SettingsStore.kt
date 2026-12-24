@@ -1,7 +1,7 @@
-package com.planetsc.app.data
+package com.lbc.liblcat.planetsc.app.data
 
 import android.content.Context
-import com.planetsc.app.model.RecordingConfig
+import com.lbc.liblcat.planetsc.app.model.RecordingConfig
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

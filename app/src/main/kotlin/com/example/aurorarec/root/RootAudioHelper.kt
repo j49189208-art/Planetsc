@@ -1,4 +1,4 @@
-package com.planetsc.app.root
+package com.lbc.liblcat.planetsc.app.root
 
 import android.content.Context
 import android.media.AudioFormat

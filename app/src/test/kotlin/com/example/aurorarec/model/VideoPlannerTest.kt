@@ -1,4 +1,4 @@
-package com.planetsc.app.model
+package com.lbc.liblcat.planetsc.app.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

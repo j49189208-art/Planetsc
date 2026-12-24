@@ -1,4 +1,4 @@
-package com.planetsc.app.ui
+package com.lbc.liblcat.planetsc.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.i18n.Lang
 import java.util.Locale
 
 /**

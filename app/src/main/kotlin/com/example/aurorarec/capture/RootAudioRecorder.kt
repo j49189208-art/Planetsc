@@ -1,9 +1,9 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.content.Context
 import android.util.Log
-import com.planetsc.app.root.DexExtractor
-import com.planetsc.app.root.RootShell
+import com.lbc.liblcat.planetsc.app.root.DexExtractor
+import com.lbc.liblcat.planetsc.app.root.RootShell
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +24,7 @@ sealed interface RootAudioStartResult {
 /**
  * 在 root 进程里录音频的宿主侧控制器。
  *
- * 音频的采集、AAC 编码与 MP4 封装全部在 [com.planetsc.app.root.RootAudioHelper]
+ * 音频的采集、AAC 编码与 MP4 封装全部在 [com.lbc.liblcat.planetsc.app.root.RootAudioHelper]
  * 里完成——只有 uid 0 才能打开 REMOTE_SUBMIX 抓系统输出混音，
  * 而应用进程即使有 root 也无法把自己的 AudioRecord 变成特权调用。
  * 应用只负责启动它、在停止时把成品文件读回来。
@@ -93,7 +93,7 @@ class RootAudioRecorder private constructor(
         private const val READY_TIMEOUT_SECONDS = 25L
         private const val STOP_TIMEOUT_SECONDS = 10L
 
-        private const val HELPER_CLASS = "com.planetsc.app.root.RootAudioHelper"
+        private const val HELPER_CLASS = "com.lbc.liblcat.planetsc.app.root.RootAudioHelper"
 
         fun start(
             context: Context,

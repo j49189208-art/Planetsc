@@ -1,4 +1,4 @@
-package com.planetsc.app.i18n
+package com.lbc.liblcat.planetsc.app.i18n
 
 import android.content.Context
 import android.content.res.AssetManager

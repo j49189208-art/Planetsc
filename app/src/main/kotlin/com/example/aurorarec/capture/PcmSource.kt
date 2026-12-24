@@ -1,4 +1,4 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 /**
  * 一路 PCM 音源。麦克风、应用内录、root 子进程内录都归一到这个接口，

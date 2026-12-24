@@ -1,4 +1,4 @@
-package com.planetsc.app.ui
+package com.lbc.liblcat.planetsc.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -89,18 +89,18 @@ import android.view.Display
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.media.CapturableApp
-import com.planetsc.app.media.SavedVideo
-import com.planetsc.app.model.AspectRatioMode
-import com.planetsc.app.model.RecordingConfig
-import com.planetsc.app.model.VideoPlanner
-import com.planetsc.app.root.ShizukuBridge
-import com.planetsc.app.service.RecordPhase
-import com.planetsc.app.service.RecordUiState
-import com.planetsc.app.ui.theme.AuroraColors
-import com.planetsc.app.ui.theme.AuroraTheme
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.media.CapturableApp
+import com.lbc.liblcat.planetsc.app.media.SavedVideo
+import com.lbc.liblcat.planetsc.app.model.AspectRatioMode
+import com.lbc.liblcat.planetsc.app.model.RecordingConfig
+import com.lbc.liblcat.planetsc.app.model.VideoPlanner
+import com.lbc.liblcat.planetsc.app.root.ShizukuBridge
+import com.lbc.liblcat.planetsc.app.service.RecordPhase
+import com.lbc.liblcat.planetsc.app.service.RecordUiState
+import com.lbc.liblcat.planetsc.app.ui.theme.AuroraColors
+import com.lbc.liblcat.planetsc.app.ui.theme.AuroraTheme
+import com.lbc.liblcat.planetsc.app.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

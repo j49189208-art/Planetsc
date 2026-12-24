@@ -1,4 +1,4 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -12,11 +12,11 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.Surface
-import com.planetsc.app.model.AudioSourceMode
-import com.planetsc.app.model.Dimensions
-import com.planetsc.app.model.VideoCodecChoice
-import com.planetsc.app.root.RootShell
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.model.AudioSourceMode
+import com.lbc.liblcat.planetsc.app.model.Dimensions
+import com.lbc.liblcat.planetsc.app.model.VideoCodecChoice
+import com.lbc.liblcat.planetsc.app.root.RootShell
+import com.lbc.liblcat.planetsc.app.util.AppLog
 import java.io.File
 import java.util.concurrent.locks.ReentrantLock
 
@@ -166,10 +166,22 @@ class CodecScreenRecorder(
     fun setPaused(value: Boolean) {
         synchronized(lock) { paused = value }
         val display = virtualDisplay ?: return
-        val surface = videoSurface ?: return
+        // 恢复时必须把 VirtualDisplay 指回 **GL 合成器的输入表面**（SurfaceTexture），
+        // 而不是编码器的输入表面 videoSurface。
+        //
+        // 之前直接写 videoSurface，在走 GL 合成（录制中可旋转）的机型上会踩两个坑：
+        // 1) 绕过了合成器，旋转/裁剪全部失效；
+        // 2) VirtualDisplay 与 GL 的 EGL 窗口表面同时往同一个编码器 Surface 送帧，
+        //    编码器直接进入错误状态，dequeueOutputBuffer 抛
+        //    IllegalStateException（「Invalid to call at Released state」/
+        //    「Pending dequeue output buffer request cancelled」），整段录制作废。
+        //    日志里表现为「暂停→继续」后视频编码中断、eglSwapBuffers 失败。
+        //
+        // 直连模式（合成器为 null）下 videoSurface 才是正确的目标。
+        val target = if (value) null else (glCompositor?.inputSurface ?: videoSurface)
         try {
             // 断开/接回输入表面即可冻结画面，编码器不需要重建。
-            display.surface = if (value) null else surface
+            display.surface = target
         } catch (_: Throwable) {
         }
     }
@@ -322,24 +334,27 @@ class CodecScreenRecorder(
         var bitRate = spec.bitRate
 
         if (vc != null) {
-            if (exactSizeSupported(vc, w, h) == false) {
-                val aw = downAlign(w, vc.widthAlignment)
-                val ah = downAlign(h, vc.heightAlignment)
-                if (exactSizeSupported(vc, aw, ah) != false) {
-                    AppLog.w(
-                        TAG,
-                        "${info.name} 不支持 ${spec.size.width}x${spec.size.height}，" +
-                            "按 ${vc.widthAlignment}x${vc.heightAlignment} 对齐改为 ${aw}x$ah",
-                    )
-                    w = aw
-                    h = ah
-                }
-            }
-            if (exactSizeSupported(vc, w, h) == false) {
+            // 尺寸适配：精确 → 对齐修正 → 一路缩小，直到该编码器真的接受。
+            //
+            // 之前只做到"对齐修正"，不再接受就直接抛错。有些机型（例如 iQOO Z10X 的
+            // c2.mtk.avc.encoder）声明的最大尺寸就不含 1080x2408（高度往往要求
+            // 16 的倍数，2408 不是），于是录屏一启动就失败——用户只看到
+            // "创建编码器失败"，实际只要缩到编码器支持的尺寸就能录。
+            val fitted = fitSupportedSize(vc, w, h)
+            if (fitted == null) {
                 throw IllegalArgumentException(
                     "${info.name} 不支持尺寸 ${spec.size.width}x${spec.size.height}",
                 )
             }
+            if (fitted.first != w || fitted.second != h) {
+                AppLog.w(
+                    TAG,
+                    "${info.name} 不支持 ${spec.size.width}x${spec.size.height}，" +
+                        "改用编码器支持的 ${fitted.first}x${fitted.second}",
+                )
+            }
+            w = fitted.first
+            h = fitted.second
             runCatching { vc.getSupportedFrameRatesFor(w, h) }.getOrNull()?.let { rates ->
                 val max = rates.upper.toInt().coerceAtLeast(1)
                 val min = Math.ceil(rates.lower).toInt().coerceAtLeast(1)
@@ -451,6 +466,39 @@ class CodecScreenRecorder(
             downAlign(width, vc.widthAlignment),
             downAlign(height, vc.heightAlignment),
         ) == true
+
+    /**
+     * 找出该编码器真正接受的一个尺寸。
+     *
+     * 顺序：请求尺寸 → 按对齐要求向下对齐 → 按比例逐步缩小（0.9、0.8 …）。
+     * 全部不行返回 null，由调用方抛错交给下一种编码格式兜底。
+     *
+     * 为什么不只依赖声明：部分实现 `isSizeSupported` 恰好返回 true，
+     * 但 configure/start 之后底层才报错，所以调用方仍保留最终的失败回退。
+     */
+    private fun fitSupportedSize(
+        vc: MediaCodecInfo.VideoCapabilities,
+        width: Int,
+        height: Int,
+    ): Pair<Int, Int>? {
+        if (exactSizeSupported(vc, width, height) == true) return width to height
+
+        val aw = downAlign(width, vc.widthAlignment)
+        val ah = downAlign(height, vc.heightAlignment)
+        if (exactSizeSupported(vc, aw, ah) == true) return aw to ah
+
+        // 再按比例缩小：从 0.9 一路降到 0.3，每档都先对齐再询问。
+        var scale = 0.9f
+        while (scale >= 0.3f) {
+            val cw = downAlign((width * scale).toInt(), vc.widthAlignment)
+            val ch = downAlign((height * scale).toInt(), vc.heightAlignment)
+            if (cw > 0 && ch > 0 && exactSizeSupported(vc, cw, ch) == true) {
+                return cw to ch
+            }
+            scale -= 0.1f
+        }
+        return null
+    }
 
     /** 向下对齐到 [alignment] 的整数倍，且绝不为 0。 */
     private fun downAlign(value: Int, alignment: Int): Int {
@@ -734,6 +782,11 @@ class CodecScreenRecorder(
             display.surface = newSurface
             compositor.releasePendingSurface()
             display.resize(source.width, source.height, spec.densityDpi)
+            // 暂停期间换 Surface 的话，建好之后仍要保持"不送帧"的状态，
+            // 否则会在暂停中突然多出一段画面。
+            if (synchronized(lock) { paused }) {
+                display.surface = null
+            }
             val info = "已旋转 $deltaDegrees° 源 ${source.width}x${source.height} " +
                 "画布 ${canvas.width}x${canvas.height}"
             AppLog.d(TAG, info)
@@ -1167,6 +1220,15 @@ class CodecScreenRecorder(
         private val trackSpanUs = LongArray(4)
 
         /**
+         * 视频轨的轨道号。
+         *
+         * 不能假设「视频永远是轨 0」：轨道号按 format 到达顺序分配，
+         * 音频比视频先出 format 时音频才是 0（日志里真实出现过），
+         * 于是实测码率会拿音频的 0.2 Mbps 去和 60 Mbps 的目标比，报出一句假警告。
+         */
+        private var videoTrackIndex = 0
+
+        /**
          * 每条轨道的首帧 PTS，用于把绝对时间戳归一化到 0 起点。
          * 轨道号在 addTrack 时分配，最多 2 条（视频 + 音频），初始化成 -1 表示未设置。
          */
@@ -1184,6 +1246,9 @@ class CodecScreenRecorder(
                     return -1
                 }
                 trackCount++
+                // 记住哪一条是视频轨（实测码率要用它，不能默认 0）。
+                val mimeText = format.getString("mime").orEmpty()
+                if (mimeText.startsWith("video/")) videoTrackIndex = index
                 // 关键：每真正加入一条轨道，就少等一条。
                 // 漏掉这一步会让 pending 永远到不了 0，muxer 永不 start，
                 // 最终产出 0 字节的 mp4（曾经的真实 bug）。
@@ -1337,10 +1402,11 @@ class CodecScreenRecorder(
             }
         }
 
-        /** 轨 0（视频）实测平均码率，单位 Mbps；没写完就是 0。 */
+        /** 视频轨的实测平均码率，单位 Mbps；没写完就是 0。 */
         val videoMbps: Double get() {
-            val bytes = trackBytes[0]
-            val span = trackSpanUs[0]
+            val i = videoTrackIndex.coerceIn(0, trackBytes.size - 1)
+            val bytes = trackBytes[i]
+            val span = trackSpanUs[i]
             return if (bytes > 0L && span > 0L) bytes * 8.0 / span else 0.0
         }
 

@@ -83,7 +83,7 @@ python tools/i18n/build_language_packs.py --check
 
 ```powershell
 .\gradlew.bat :app:assembleRelease
-.\gradlew.bat :app:testDebugUnitTest --tests "com.planetsc.app.i18n.LangMatchTest"
+.\gradlew.bat :app:testDebugUnitTest --tests "com.lbc.liblcat.planetsc.app.i18n.LangMatchTest"
 ```
 
 Release 输出在 `app/build/outputs/apk/release/app-release.apk`。

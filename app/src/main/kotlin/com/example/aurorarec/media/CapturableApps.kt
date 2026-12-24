@@ -1,4 +1,4 @@
-package com.planetsc.app.media
+package com.lbc.liblcat.planetsc.app.media
 
 import android.content.Context
 import android.content.pm.ApplicationInfo

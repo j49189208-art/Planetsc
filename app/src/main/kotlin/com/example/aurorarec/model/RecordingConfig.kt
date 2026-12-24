@@ -1,4 +1,4 @@
-package com.planetsc.app.model
+package com.lbc.liblcat.planetsc.app.model
 
 /**
  * 分辨率策略。
@@ -99,7 +99,7 @@ enum class AspectRatioMode {
  * 录制方向。
  *
  * [AUTO] 跟随录制开始那一刻的屏幕方向；录制中旋转需要额外的分段处理，
- * 见 [com.planetsc.app.capture.RotationAwareRecorder]。
+ * 见 [com.lbc.liblcat.planetsc.app.capture.RotationAwareRecorder]。
  */
 enum class OrientationMode { AUTO, PORTRAIT, LANDSCAPE }
 

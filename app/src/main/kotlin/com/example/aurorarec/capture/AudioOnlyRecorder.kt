@@ -1,10 +1,10 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.util.AppLog
 import java.io.File
 
 /**

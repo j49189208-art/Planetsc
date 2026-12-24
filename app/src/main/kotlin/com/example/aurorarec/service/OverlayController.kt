@@ -1,16 +1,16 @@
-package com.planetsc.app.service
+package com.lbc.liblcat.planetsc.app.service
 
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import com.planetsc.app.RecordStartActivity
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.RecordStartActivity
+import com.lbc.liblcat.planetsc.app.util.AppLog
 
 /**
  * 悬浮控制条的进程级单例。
  *
  * 为什么需要单例：悬浮条要同时被两处操作——
- * - [com.planetsc.app.MainActivity] 负责在进 App 时显示它（待机态）；
+ * - [com.lbc.liblcat.planetsc.app.MainActivity] 负责在进 App 时显示它（待机态）；
  * - [RecordService] 负责录制开始/暂停/停止时切换它的模式。
  * 两处必须作用于**同一个** WindowManager 视图，否则会出现两个悬浮球。
  *

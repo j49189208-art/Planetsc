@@ -1,6 +1,6 @@
-package com.planetsc.app.root
+package com.lbc.liblcat.planetsc.app.root
 
-import com.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.i18n.Lang
 import java.io.File
 import java.util.concurrent.TimeUnit
 

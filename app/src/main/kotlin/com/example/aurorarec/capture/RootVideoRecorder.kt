@@ -1,7 +1,7 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.content.Context
-import com.planetsc.app.root.RootShell
+import com.lbc.liblcat.planetsc.app.root.RootShell
 import java.io.File
 import java.util.concurrent.TimeUnit
 

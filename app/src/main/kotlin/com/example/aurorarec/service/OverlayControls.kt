@@ -1,4 +1,4 @@
-package com.planetsc.app.service
+package com.lbc.liblcat.planetsc.app.service
 
 import android.content.ComponentCallbacks
 import android.content.Context
@@ -18,7 +18,7 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.util.AppLog
 
 /**
  * 常驻悬浮控制条。

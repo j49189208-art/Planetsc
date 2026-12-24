@@ -1,4 +1,4 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.annotation.SuppressLint
 import android.media.AudioAttributes
@@ -7,8 +7,8 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.projection.MediaProjection
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.util.AppLog
 
 /**
  * 基于 [AudioRecord] 的 PCM 音源，三种形态共用：

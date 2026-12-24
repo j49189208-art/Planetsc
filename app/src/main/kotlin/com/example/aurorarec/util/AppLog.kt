@@ -1,4 +1,4 @@
-package com.planetsc.app.util
+package com.lbc.liblcat.planetsc.app.util
 
 import java.text.SimpleDateFormat
 import java.util.Date

@@ -1,4 +1,4 @@
-package com.planetsc.app.ui.theme
+package com.lbc.liblcat.planetsc.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme

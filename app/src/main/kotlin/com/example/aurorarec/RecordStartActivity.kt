@@ -1,14 +1,14 @@
-package com.planetsc.app
+package com.lbc.liblcat.planetsc.app
 
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.service.RecordController
-import com.planetsc.app.service.RecordService
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.service.RecordController
+import com.lbc.liblcat.planetsc.app.service.RecordService
+import com.lbc.liblcat.planetsc.app.util.AppLog
 
 /**
  * 从悬浮条发起录制授权用的透明 Activity。

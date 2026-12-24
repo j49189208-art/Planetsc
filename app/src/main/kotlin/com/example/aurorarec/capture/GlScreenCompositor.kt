@@ -1,4 +1,4 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.graphics.SurfaceTexture
 import android.opengl.EGL14
@@ -11,7 +11,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.Matrix
 import android.view.Surface
-import com.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.util.AppLog
 
 /**
  * 把 VirtualDisplay 的画面合成到编码器的输入 Surface 上，支持旋转与等比适配。

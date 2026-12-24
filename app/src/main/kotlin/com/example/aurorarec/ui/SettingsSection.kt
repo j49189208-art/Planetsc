@@ -1,4 +1,4 @@
-package com.planetsc.app.ui
+package com.lbc.liblcat.planetsc.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -45,16 +45,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.model.AspectRatioMode
-import com.planetsc.app.model.AudioSourceMode
-import com.planetsc.app.model.FrameRateMode
-import com.planetsc.app.model.OrientationMode
-import com.planetsc.app.model.RecordingConfig
-import com.planetsc.app.model.ResolutionMode
-import com.planetsc.app.model.VideoCodecChoice
-import com.planetsc.app.model.VideoPlanner
-import com.planetsc.app.root.RootShell
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.model.AspectRatioMode
+import com.lbc.liblcat.planetsc.app.model.AudioSourceMode
+import com.lbc.liblcat.planetsc.app.model.FrameRateMode
+import com.lbc.liblcat.planetsc.app.model.OrientationMode
+import com.lbc.liblcat.planetsc.app.model.RecordingConfig
+import com.lbc.liblcat.planetsc.app.model.ResolutionMode
+import com.lbc.liblcat.planetsc.app.model.VideoCodecChoice
+import com.lbc.liblcat.planetsc.app.model.VideoPlanner
+import com.lbc.liblcat.planetsc.app.root.RootShell
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

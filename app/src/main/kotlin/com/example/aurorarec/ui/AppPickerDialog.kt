@@ -1,4 +1,4 @@
-package com.planetsc.app.ui
+package com.lbc.liblcat.planetsc.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -34,9 +34,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.media.CapturableApp
-import com.planetsc.app.media.CapturableAppsResult
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.media.CapturableApp
+import com.lbc.liblcat.planetsc.app.media.CapturableAppsResult
 
 /**
  * 选择「只录哪些应用的声音」。

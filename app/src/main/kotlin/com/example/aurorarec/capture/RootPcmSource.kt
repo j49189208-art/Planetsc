@@ -1,15 +1,15 @@
-package com.planetsc.app.capture
+package com.lbc.liblcat.planetsc.app.capture
 
 import android.content.Context
-import com.planetsc.app.i18n.Lang
-import com.planetsc.app.root.RootShell
+import com.lbc.liblcat.planetsc.app.i18n.Lang
+import com.lbc.liblcat.planetsc.app.root.RootShell
 import java.io.File
 import java.io.InputStream
 
 /**
  * 通过 root 子进程采集系统内录音频。
  *
- * 流程：用 `su` 启动 `app_process` 跑 [com.planetsc.app.root.RootAudioHelper]，
+ * 流程：用 `su` 启动 `app_process` 跑 [com.lbc.liblcat.planetsc.app.root.RootAudioHelper]，
  * 助手以 uid 0 打开 REMOTE_SUBMIX 并把原始 PCM 写到 stdout，
  * 这里读出来交给混音器。相对「本进程直接开 REMOTE_SUBMIX」的好处是不需要
  * 应用自身持有签名权限，因此不刷 Magisk 模块也能用。
@@ -108,7 +108,7 @@ class RootPcmSource private constructor(
 
         /** 助手全限定名，避免和调用方循环引用。 */
         private const val RootAudioHelperClass =
-            "com.planetsc.app.root.RootAudioHelper"
+            "com.lbc.liblcat.planetsc.app.root.RootAudioHelper"
 
         /** 读到魔数为止，跳过 app_process 可能打到 stdout 的杂音。 */
         private fun awaitMagic(input: InputStream, timeoutMs: Long): Boolean {
