@@ -212,6 +212,8 @@ fun MainScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
+        // 淡淡的星点与轨道弧线铺在最底层，卡片与文字仍然清晰可读。
+        PlanetBackdrop(Modifier.fillMaxSize())
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -709,7 +711,7 @@ private fun RecordCard(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RecordDial(
+            PlanetRecordDial(
                 phase = state.phase,
                 onClick = {
                     when {
@@ -898,48 +900,6 @@ fun AppIcon(app: CapturableApp, size: Dp) {
                     text = app.label.take(1),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecordDial(phase: RecordPhase, onClick: () -> Unit) {
-    val active = phase == RecordPhase.RECORDING || phase == RecordPhase.PAUSED
-    val accent = if (active) AuroraColors.Record else MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.outlineVariant
-
-    Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = size.minDimension * 0.06f
-            drawCircle(track, radius = (size.minDimension - stroke) / 2, style = Stroke(stroke))
-            if (active) {
-                drawArc(
-                    color = accent,
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    topLeft = Offset(stroke / 2, stroke / 2),
-                    size = Size(size.width - stroke, size.height - stroke),
-                    style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
-        }
-        Surface(
-            shape = CircleShape,
-            // 待机也用珊瑚红：之前主录制键是蓝灰、悬浮球却是红，同一个「录制」
-            // 语义在界面里出现了两种颜色。现在两边统一成同一个强调色。
-            color = if (active) AuroraColors.RecordDim else AuroraColors.Record,
-            modifier = Modifier
-                .size(74.dp)
-                .clickable(onClick = onClick),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                AuroraIcon(
-                    kind = if (active) AuroraIconKind.STOP else AuroraIconKind.RECORD,
-                    modifier = Modifier.size(30.dp),
-                    tint = if (active) AuroraColors.Record else Color.White,
                 )
             }
         }

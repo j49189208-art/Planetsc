@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.sp
 object AuroraColors {
     val Sky = Color(0xFF6FD3FF)
     val Violet = Color(0xFFB485FF)
+    /** 星环与卫星的暖色点缀；只用在很小的面积上，不参与主色板。 */
+    val PlanetGold = Color(0xFFFFD27D)
     val Record = Color(0xFFFF4D6D)
     val RecordDim = Color(0xFF7A2233)
 

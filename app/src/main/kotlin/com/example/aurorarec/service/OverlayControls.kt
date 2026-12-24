@@ -129,8 +129,9 @@ class OverlayControls(
             setPadding(barHeight / 8, 0, barHeight / 8, 0)
             background = GradientDrawable().apply {
                 cornerRadius = barHeight / 2f
-                setColor(0xE6202530.toInt())
-                setStroke((1 * density).toInt(), 0x40FFFFFF)
+                // 和 App 内一致的深空蓝 + 星青色细边
+                setColor(0xE6111A2B.toInt())
+                setStroke((1 * density).toInt(), 0x556FD3FF.toInt())
             }
         }
 
@@ -701,16 +702,49 @@ private object IconPainter {
             override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
 
-    /** 待机态的录制键：一个实心圆。 */
+    /** 待机态的录制键：一颗带星环的迷你行星，红色代表录制。 */
     fun record(color: Int): android.graphics.drawable.Drawable =
         object : android.graphics.drawable.Drawable() {
             private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                 .apply { this.color = color; style = android.graphics.Paint.Style.FILL }
+            private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                .apply {
+                    this.color = 0xFF6FD3FF.toInt()
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                }
+            private val starPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                .apply {
+                    this.color = 0xFFFFD27D.toInt()
+                    style = android.graphics.Paint.Style.FILL
+                }
+            private val highlightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+                .apply {
+                    this.color = 0x55FFFFFF
+                    style = android.graphics.Paint.Style.FILL
+                }
 
             override fun draw(canvas: android.graphics.Canvas) {
                 val w = bounds.width().toFloat()
                 val h = bounds.height().toFloat()
-                canvas.drawCircle(w / 2f, h / 2f, minOf(w, h) * 0.30f, paint)
+                val cx = bounds.left + w / 2f
+                val cy = bounds.top + h / 2f
+                val r = minOf(w, h) * 0.24f
+                // 行星本体 + 高光
+                canvas.drawCircle(cx, cy, r, paint)
+                canvas.drawCircle(cx - r * 0.32f, cy - r * 0.34f, r * 0.26f, highlightPaint)
+                // 倾斜的星环
+                canvas.save()
+                canvas.rotate(-22f, cx, cy)
+                ringPaint.strokeWidth = minOf(w, h) * 0.055f
+                canvas.drawOval(
+                    cx - r * 1.65f, cy - r * 0.56f,
+                    cx + r * 1.65f, cy + r * 0.56f,
+                    ringPaint,
+                )
+                canvas.restore()
+                // 星环上的小卫星
+                canvas.drawCircle(cx + r * 1.05f, cy - r * 0.72f, r * 0.18f, starPaint)
             }
 
             override fun setAlpha(alpha: Int) {
