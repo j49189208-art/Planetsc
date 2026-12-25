@@ -68,7 +68,8 @@ Android 屏幕录制工具，专注**内录（系统音频）**与**免弹窗录
 - **多语言**：内置简体中文、English、繁體中文、日本語、한국어、Español，可跟随系统；语言包是 APK 里的 JSON，加语言不用改代码（见 [LANGUAGE_PACKS.md](LANGUAGE_PACKS.md)）
 - **应用内日志**：设置页可查看/复制运行日志，便于排障
 - **界面**：顶栏与底栏做高斯模糊，三个页签可左右滑动切换
-- **星球主题**：首页录制键是一颗带星环的行星（录制时星环加速、暂停时停转），悬浮球是迷你行星，首页背景有星点与轨道弧线
+- **星球主题**：首页录制键与悬浮球使用 Planet.svg 行星矢量（星环缓慢上下浮动、点击时轻晃、录制时渐变为暖黄色）；背景有 22 颗缓慢漂移的发光星点与轨道弧线，卡片为半透明磨砂玻璃
+- **悬浮窗**：待机为圆形星球球；录制时平滑展开为胶囊，左侧黄色星球、下方渐显计时、右侧暂停
 
 ## 权限说明
 
@@ -149,7 +150,8 @@ recording on modern Android.
 - **6 languages**: Simplified Chinese, English, Traditional Chinese, Japanese, Korean, Spanish; add a language by dropping
   a JSON file into `assets/i18n/` (see [LANGUAGE_PACKS.md](LANGUAGE_PACKS.md))
 - **In-app logs** and horizontal swipe between tabs with a blurred top/bottom bar
-- **Planet theme**: the home record button is a ringed planet (the ring speeds up while recording and stops when paused), the floating ball is a mini planet, and the home background has faint stars and orbital arcs
+- **Planet theme**: home record button and floating ball use the Planet.svg glyph (the ring slowly bobs, wobbles on tap, and the whole planet fades to warm yellow while recording); background has 22 slow drifting glowing stars and orbital arcs, and cards use frosted glass
+- **Floating window**: a circular planet ball while idle; smoothly expands into a capsule while recording with a yellow planet on the left, a fading-in timer below it, and pause on the right
 
 ### Compatibility / known limitations
 

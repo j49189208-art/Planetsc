@@ -1,12 +1,18 @@
 package com.lbc.liblcat.planetsc.app.service
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.provider.Settings
@@ -15,10 +21,16 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.PathInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.PathParser
 import com.lbc.liblcat.planetsc.app.util.AppLog
+import com.lbc.liblcat.planetsc.app.util.PlanetGlyphPaths
+import kotlin.math.sin
 
 /**
  * 常驻悬浮控制条。
@@ -74,6 +86,9 @@ class OverlayControls(
 
     private var mode = Mode.IDLE
     private var paused = false
+    /** 当前窗口底板是否处于待机圆形形态。 */
+    private var isIdleShape = true
+    private var shapeAnimator: ValueAnimator? = null
 
     /** 当前位置（窗口坐标），用于恢复上次拖到的位置。 */
     private var lastX = 24
@@ -115,7 +130,7 @@ class OverlayControls(
         }
 
         val density = context.resources.displayMetrics.density
-        barHeight = (44 * density).toInt()
+        barHeight = (ACTIVE_HEIGHT_DP * density).toInt()
         loadPosition()
         // 首次显示（没存过位置）摆到右边缘、屏幕中线偏下：既贴边不挡内容，
         // 又在拇指够得到的区域。x 传屏幕宽度，后面的 clampInto 会把它拉到右边缘。
@@ -123,40 +138,77 @@ class OverlayControls(
         val initialX = if (lastX < 0) screenW else lastX
         val initialY = if (lastY < 0) (screenH * 0.55f).toInt() else lastY
 
+        val idleSize = (IDLE_SIZE_DP * density).toInt()
         val bar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(barHeight / 8, 0, barHeight / 8, 0)
+            gravity = Gravity.CENTER
+            setPadding((barHeight * 0.10f).toInt(), 0, (barHeight * 0.10f).toInt(), 0)
             background = GradientDrawable().apply {
-                cornerRadius = barHeight / 2f
+                cornerRadius = idleSize / 2f
                 // 和 App 内一致的深空蓝 + 星青色细边
                 setColor(0xE6111A2B.toInt())
                 setStroke((1 * density).toInt(), 0x556FD3FF.toInt())
             }
         }
 
-        // 计时（待机态隐藏）
+        // 左侧：星球按键，录制时在它下方渐显计时
+        val planetColumn = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val planetSize = (barHeight * 0.52f).toInt()
+
+        // 星球键：待机点它开始，录制/暂停时点它停止
+        recordIcon = ImageView(context).apply {
+            setImageDrawable(IconPainter.record(Color.parseColor("#FFD27D")))
+            val pad = (barHeight * 0.03f).toInt()
+            setPadding(pad, pad, pad, pad)
+            makeDraggable {
+                val drawable = recordIcon?.drawable as? PlanetGlyphDrawable
+                drawable?.wobble()
+                when (mode) {
+                    Mode.IDLE -> onStartRequest()
+                    else -> onStop()
+                }
+            }
+        }
+        planetColumn.addView(
+            recordIcon,
+            LinearLayout.LayoutParams(planetSize, planetSize),
+        )
+
+        // 计时：位于星球下方，录制开始时淡入
         timerText = TextView(context).apply {
             text = "00:00"
             setTextColor(Color.WHITE)
-            textSize = 13f
+            textSize = 11f
+            gravity = Gravity.CENTER
             visibility = View.GONE
-            setPadding(0, 0, (6 * density).toInt(), 0)
+            alpha = 0f
         }
-        bar.addView(timerText)
+        planetColumn.addView(
+            timerText,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                // 计时稍微压住星球下缘，节省竖向空间且更有层次
+                topMargin = -(barHeight * 0.09f).toInt()
+            },
+        )
+        bar.addView(
+            planetColumn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
 
-        // 待机态：录制键
-        recordIcon = ImageView(context).apply {
-            setImageDrawable(IconPainter.record(Color.parseColor("#FF3B5C")))
-            setPadding(barHeight / 6, barHeight / 6, barHeight / 6, barHeight / 6)
-            makeDraggable { if (mode == Mode.IDLE) onStartRequest() }
-        }
-        bar.addView(recordIcon, LinearLayout.LayoutParams(barHeight, barHeight))
-
-        // 录制态：暂停/继续
+        // 录制态：暂停/继续，位于右侧
+        val pauseSize = (barHeight * 0.82f).toInt()
         pauseIcon = ImageView(context).apply {
             setImageDrawable(IconPainter.pause(Color.WHITE))
-            setPadding(barHeight / 6, barHeight / 6, barHeight / 6, barHeight / 6)
+            setPadding(pauseSize / 5, pauseSize / 5, pauseSize / 5, pauseSize / 5)
             visibility = View.GONE
             makeDraggable {
                 if (mode == Mode.IDLE) return@makeDraggable
@@ -165,20 +217,11 @@ class OverlayControls(
                 onPauseToggle()
             }
         }
-        bar.addView(pauseIcon, LinearLayout.LayoutParams(barHeight, barHeight))
-
-        // 录制态：停止
-        stopIcon = ImageView(context).apply {
-            setImageDrawable(IconPainter.stop(Color.parseColor("#FF3B5C")))
-            setPadding(barHeight / 6, barHeight / 6, barHeight / 6, barHeight / 6)
-            visibility = View.GONE
-            makeDraggable { if (mode != Mode.IDLE) onStop() }
-        }
-        bar.addView(stopIcon, LinearLayout.LayoutParams(barHeight, barHeight))
+        bar.addView(pauseIcon, LinearLayout.LayoutParams(pauseSize, pauseSize))
 
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            idleSize,
+            idleSize,
             overlayWindowType(),
             // 不可获得焦点，否则会抢走输入法/游戏手柄的焦点。
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -507,6 +550,9 @@ class OverlayControls(
         val view = root ?: return
         // 兜底：拖动中途被打断（权限被收回、服务被销毁）时关闭区可能还挂着。
         hideDismissZone()
+        shapeAnimator?.cancel()
+        shapeAnimator = null
+        isIdleShape = true
         runCatching { context.unregisterComponentCallbacks(configCallbacks) }
         runCatching { windowManager.removeView(view) }
         root = null
@@ -524,20 +570,112 @@ class OverlayControls(
         if (mode == newMode) return
         mode = newMode
         paused = newMode == Mode.PAUSED
-        applyMode()
+        applyMode(animateShape = true)
         AppLog.d(TAG, "悬浮条模式 → $newMode")
     }
 
-    private fun applyMode() {
+    private fun applyMode(animateShape: Boolean = false) {
         val idle = mode == Mode.IDLE
-        recordIcon?.visibility = if (idle) View.VISIBLE else View.GONE
-        stopIcon?.visibility = if (idle) View.GONE else View.VISIBLE
+        recordIcon?.visibility = View.VISIBLE
         pauseIcon?.visibility = if (idle) View.GONE else View.VISIBLE
-        timerText?.visibility = if (idle) View.GONE else View.VISIBLE
+        stopIcon?.visibility = View.GONE
+        // 录制/暂停时左侧星球渐变到暖黄色
+        (recordIcon?.drawable as? PlanetGlyphDrawable)?.setActive(!idle)
+        val timer = timerText
+        if (idle) {
+            timer?.animate()?.cancel()
+            timer?.visibility = View.GONE
+            timer?.alpha = 0f
+        } else if (timer != null) {
+            if (timer.visibility != View.VISIBLE) {
+                timer.visibility = View.VISIBLE
+                timer.alpha = 0f
+                timer.animate().alpha(1f).setDuration(320).start()
+            } else {
+                timer.alpha = 1f
+            }
+        }
         pauseIcon?.setImageDrawable(
             if (paused) IconPainter.play(Color.WHITE) else IconPainter.pause(Color.WHITE),
         )
         timerText?.setTextColor(if (paused) 0xFFFFC107.toInt() else Color.WHITE)
+        // 内容显隐确定后再更新底板，这样测量出的胶囊宽度是完整的
+        if (isIdleShape != idle || !animateShape) {
+            updateWindowShape(idle, animateShape && isIdleShape != idle)
+        }
+    }
+
+    /**
+     * 待机正圆 ↔ 录制胶囊的尺寸与圆角过渡。
+     *
+     * 宽度在动画期间用实测胶囊宽度（避免 WRAP_CONTENT 直接跳变），高度与圆角半径同步插值，
+     * 所以矩形底板会像水滴一样平滑伸展开，而不是一下子换形状。
+     */
+    private fun updateWindowShape(idle: Boolean, animate: Boolean) {
+        val view = root ?: return
+        val p = params ?: return
+        val density = context.resources.displayMetrics.density
+        val idleSize = (IDLE_SIZE_DP * density).toInt()
+        val activeHeight = (ACTIVE_HEIGHT_DP * density).toInt()
+
+        fun apply(w: Int, h: Int) {
+            p.width = w
+            p.height = h
+            (view.background as? GradientDrawable)?.cornerRadius = h / 2f
+            runCatching { windowManager.updateViewLayout(view, p) }
+        }
+
+        shapeAnimator?.cancel()
+        shapeAnimator = null
+        isIdleShape = idle
+
+        if (!animate) {
+            if (idle) {
+                apply(idleSize, idleSize)
+            } else {
+                val targetW = measureActiveWidth(view, activeHeight, density)
+                apply(targetW, activeHeight)
+            }
+            view.post { reclamp() }
+            return
+        }
+
+        val startW = if (p.width > 0) p.width else view.width
+        val startH = if (p.height > 0) p.height else view.height
+        val targetH = if (idle) idleSize else activeHeight
+        val targetW = if (idle) idleSize else measureActiveWidth(view, activeHeight, density)
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 240
+            interpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
+            addUpdateListener { value ->
+                val f = value.animatedValue as Float
+                val w = (startW + (targetW - startW) * f).toInt()
+                val h = (startH + (targetH - startH) * f).toInt()
+                apply(w.coerceAtLeast(1), h.coerceAtLeast(1))
+            }
+        }
+        anim.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (shapeAnimator === animation) {
+                    shapeAnimator = null
+                    view.post { reclamp() }
+                }
+            }
+        })
+        shapeAnimator = anim
+        anim.start()
+    }
+
+    /** 量出录制胶囊需要的最小宽度。 */
+    private fun measureActiveWidth(view: View, activeHeight: Int, density: Float): Int {
+        val (sw, _) = screenSize()
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(
+            (sw * 0.9f).toInt().coerceAtLeast((IDLE_SIZE_DP * density).toInt()),
+            View.MeasureSpec.AT_MOST,
+        )
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(activeHeight, View.MeasureSpec.EXACTLY)
+        view.measure(widthSpec, heightSpec)
+        return view.measuredWidth.coerceAtLeast((IDLE_SIZE_DP * density).toInt())
     }
 
     fun setPaused(value: Boolean) {
@@ -559,6 +697,12 @@ class OverlayControls(
         const val PREFS = "overlay_pos"
         const val KEY_X = "x"
         const val KEY_Y = "y"
+
+        /** 待机态的圆形底板直径（dp）。 */
+        const val IDLE_SIZE_DP = 56f
+
+        /** 录制/暂停态的胶囊高度（dp）；宽度随内容自适应。 */
+        const val ACTIVE_HEIGHT_DP = 66f
 
         /** 判定「开始拖动」的位移阈值，单位像素。低于它视为点击。 */
         const val TOUCH_SLOP_PX = 12f
@@ -702,60 +846,158 @@ private object IconPainter {
             override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
 
-    /** 待机态的录制键：一颗带星环的迷你行星，红色代表录制。 */
-    fun record(color: Int): android.graphics.drawable.Drawable =
-        object : android.graphics.drawable.Drawable() {
-            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                .apply { this.color = color; style = android.graphics.Paint.Style.FILL }
-            private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                .apply {
-                    this.color = 0xFF6FD3FF.toInt()
-                    style = android.graphics.Paint.Style.STROKE
-                    strokeCap = android.graphics.Paint.Cap.ROUND
-                }
-            private val starPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                .apply {
-                    this.color = 0xFFFFD27D.toInt()
-                    style = android.graphics.Paint.Style.FILL
-                }
-            private val highlightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-                .apply {
-                    this.color = 0x55FFFFFF
-                    style = android.graphics.Paint.Style.FILL
-                }
+    /** 待机态的悬浮球：直接使用用户 Planet.svg 的星球与星环两条透明路径。 */
+    fun record(@Suppress("UNUSED_PARAMETER") color: Int): android.graphics.drawable.Drawable =
+        PlanetGlyphDrawable()
+}
 
-            override fun draw(canvas: android.graphics.Canvas) {
-                val w = bounds.width().toFloat()
-                val h = bounds.height().toFloat()
-                val cx = bounds.left + w / 2f
-                val cy = bounds.top + h / 2f
-                val r = minOf(w, h) * 0.24f
-                // 行星本体 + 高光
-                canvas.drawCircle(cx, cy, r, paint)
-                canvas.drawCircle(cx - r * 0.32f, cy - r * 0.34f, r * 0.26f, highlightPaint)
-                // 倾斜的星环
-                canvas.save()
-                canvas.rotate(-22f, cx, cy)
-                ringPaint.strokeWidth = minOf(w, h) * 0.055f
-                canvas.drawOval(
-                    cx - r * 1.65f, cy - r * 0.56f,
-                    cx + r * 1.65f, cy + r * 0.56f,
-                    ringPaint,
-                )
-                canvas.restore()
-                // 星环上的小卫星
-                canvas.drawCircle(cx + r * 1.05f, cy - r * 0.72f, r * 0.18f, starPaint)
+/**
+ * 悬浮球用的星球图标 Drawable。
+ *
+ * 与首页录制键共用 [PlanetGlyphPaths] 的两条路径：
+ * - 星球和星环都是透明底的矢量路径，只靠青紫渐变和光晕显形；
+ * - 星环单独做缓慢的上下浮动（不绕中心旋转）；
+ * - 点击时星环会轻轻晃动一下（[wobble]）。
+ */
+private class PlanetGlyphDrawable : android.graphics.drawable.Drawable() {
+    private val bodyPath = PathParser.createPathFromPathData(PlanetGlyphPaths.BODY)!!
+    private val ringPath = PathParser.createPathFromPathData(PlanetGlyphPaths.RING)!!
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val idleColors = intArrayOf(0xFF6FD3FF.toInt(), 0xFF8ED8FF.toInt(), 0xFFB485FF.toInt())
+    private val activeColors = intArrayOf(0xFFFFC857.toInt(), 0xFFFFD27D.toInt(), 0xFFFFE9A8.toInt())
+    private val argb = ArgbEvaluator()
+    private var colorFraction = 0f
+    private var colorAnimator: ValueAnimator? = null
+    private var currentShader = LinearGradient(
+        30f, 40f, 280f, 280f, idleColors, null, Shader.TileMode.CLAMP,
+    )
+    private var currentGlowColor = idleColors[0]
+    private var bobPhase = 0f
+    private var wobbleAngle = 0f
+    private var alphaValue = 255
+    private var bobAnimator: ValueAnimator? = null
+    private var wobbleAnimator: ValueAnimator? = null
+
+    override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
+        val changed = super.setVisible(visible, restart)
+        if (visible) startBob() else stopBob()
+        return changed
+    }
+
+    private fun startBob() {
+        if (bobAnimator != null) return
+        bobAnimator = ValueAnimator.ofFloat(0f, (2.0 * Math.PI).toFloat()).apply {
+            duration = 2400
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                bobPhase = it.animatedValue as Float
+                invalidateSelf()
             }
-
-            override fun setAlpha(alpha: Int) {
-                paint.alpha = alpha
-            }
-
-            override fun setColorFilter(cf: android.graphics.ColorFilter?) {
-                paint.colorFilter = cf
-            }
-
-            @Deprecated("Deprecated in Java")
-            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+            start()
         }
+    }
+
+    private fun stopBob() {
+        bobAnimator?.cancel()
+        bobAnimator = null
+    }
+
+    /** 录制/暂停时把星球和星环平滑过渡到暖黄色（反向切换则过渡回青紫色）。 */
+    fun setActive(value: Boolean) {
+        val target = if (value) 1f else 0f
+        if (colorFraction == target) return
+        colorAnimator?.cancel()
+        colorAnimator = ValueAnimator.ofFloat(colorFraction, target).apply {
+            duration = 380
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { anim ->
+                colorFraction = anim.animatedValue as Float
+                currentShader = lerpShader(colorFraction)
+                currentGlowColor = argb.evaluate(colorFraction, idleColors[0], activeColors[0]) as Int
+                invalidateSelf()
+            }
+            start()
+        }
+    }
+
+    private fun lerpShader(fraction: Float): LinearGradient {
+        val colors = IntArray(3) { i ->
+            argb.evaluate(fraction, idleColors[i], activeColors[i]) as Int
+        }
+        return LinearGradient(30f, 40f, 280f, 280f, colors, null, Shader.TileMode.CLAMP)
+    }
+
+    /** 点击时星环轻轻晃动一下。 */
+    fun wobble() {
+        wobbleAnimator?.cancel()
+        wobbleAnimator = ValueAnimator.ofFloat(0f, 4f, -3f, 2.2f, -1.5f, 0.8f, 0f).apply {
+            duration = 520
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                wobbleAngle = it.animatedValue as Float
+                invalidateSelf()
+            }
+            start()
+        }
+    }
+
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat()
+        val h = bounds.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+        val scale = minOf(w, h) / PlanetGlyphPaths.VIEWBOX * 0.96f
+        val destCx = bounds.left + w / 2f
+        val destCy = bounds.top + h / 2f
+        val bobPx = sin(bobPhase) * minOf(w, h) * 0.02f
+
+        fun layer(
+            path: android.graphics.Path,
+            expand: Float,
+            dy: Float,
+            wobble: Float,
+            shaderMode: Boolean,
+            color: Int,
+            alpha: Int,
+        ) {
+            canvas.save()
+            canvas.translate(destCx, destCy + dy)
+            if (wobble != 0f) canvas.rotate(wobble)
+            canvas.scale(scale * expand, scale * expand)
+            canvas.translate(-PlanetGlyphPaths.CENTER_X, -PlanetGlyphPaths.CENTER_Y)
+            paint.alpha = alpha
+            if (shaderMode) {
+                paint.shader = currentShader
+            } else {
+                paint.shader = null
+                paint.color = color
+            }
+            canvas.drawPath(path, paint)
+            canvas.restore()
+        }
+
+        val glowColor = currentGlowColor
+        // 星球发光（静态）
+        layer(bodyPath, 1.10f, 0f, 0f, false, glowColor, (alphaValue * 0.10f).toInt())
+        layer(bodyPath, 1.05f, 0f, 0f, false, glowColor, (alphaValue * 0.17f).toInt())
+        // 星环发光 + 上下浮动 + 点击晃动
+        layer(ringPath, 1.10f, bobPx, wobbleAngle, false, glowColor, (alphaValue * 0.10f).toInt())
+        layer(ringPath, 1.05f, bobPx, wobbleAngle, false, glowColor, (alphaValue * 0.17f).toInt())
+        // 清晰的渐变图形
+        layer(bodyPath, 1f, 0f, 0f, true, 0, alphaValue)
+        layer(ringPath, 1f, bobPx, wobbleAngle, true, 0, alphaValue)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        alphaValue = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+        paint.colorFilter = colorFilter
+        invalidateSelf()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
 }

@@ -24,8 +24,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
 import com.lbc.liblcat.planetsc.app.i18n.Lang
 import java.util.Locale
 
@@ -43,16 +47,34 @@ fun SectionCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shape = RoundedCornerShape(20.dp)
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    val starHaze = LocalStarHaze.current
+    // 有星空图层时，卡片变成半透明磨砂玻璃：把卡片后面的星点高斯模糊后透出来。
+    val cardModifier = modifier.fillMaxWidth().let { base ->
+        if (starHaze != null) {
+            base.clip(shape).hazeBlur(
+                input = HazeInput.Backdrop(starHaze),
+                style = HazeBlurStyle {
+                    blurRadius(12.dp)
+                    backgroundColor(container.copy(alpha = 0.74f))
+                },
+            )
+        } else {
+            base
+        }
+    }
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = cardModifier,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = if (starHaze != null) Color.Transparent else container,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
         ),
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
             Row(

@@ -44,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -192,6 +193,8 @@ fun MainScreen(
     // 顶栏与底栏的高斯模糊：滚动内容整体作为模糊源（hazeSource），
     // 上下两条栏各自声明 hazeEffect，就能把"从它下面经过的内容"模糊掉。
     val hazeState = rememberHazeState()
+    // 卡片磨砂用的星空图层状态：卡片后面的星点会被高斯模糊后透出来。
+    val starHaze = rememberHazeState()
 
     // 当前该显示的横幅：撤销优先于普通提示（删除时再给「查看」入口没有意义）。
     val activeBanner: BannerPayload? = when {
@@ -213,8 +216,9 @@ fun MainScreen(
 
     Box(Modifier.fillMaxSize()) {
         // 淡淡的星点与轨道弧线铺在最底层，卡片与文字仍然清晰可读。
-        PlanetBackdrop(Modifier.fillMaxSize())
-        HorizontalPager(
+        PlanetBackdrop(Modifier.fillMaxSize().hazeSource(starHaze))
+        CompositionLocalProvider(LocalStarHaze provides starHaze) {
+            HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
@@ -280,6 +284,7 @@ fun MainScreen(
                 }
                 // 底栏与横幅都浮在内容之上，这里留出它们的空间，最后一张卡片不会被压住。
                 Spacer(Modifier.height(BOTTOM_BAR_HEIGHT + BANNER_RESERVE))
+            }
             }
         }
         TopBar(screen, hazeState, Modifier.align(Alignment.TopCenter))
@@ -735,7 +740,7 @@ private fun RecordCard(
                     ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (recording) AuroraColors.Record
+                    color = if (recording) AuroraColors.PlanetGold
                     else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
